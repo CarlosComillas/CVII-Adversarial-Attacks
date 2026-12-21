@@ -20,13 +20,23 @@ class FGSM:
         labels are original classes for untargeted and desired classes for
         targeted. Do not accumulate gradients in model parameters.
         """
-        # TODO
-        raise NotImplementedError
+        # ---------------------------
+        x_grad = x.detach().clone().requires_grad_(True)
+        with torch.enable_grad():
+            loss = self.criterion(self.model(x_grad), labels)
+            gradient = torch.autograd.grad(loss, x_grad)[0]
+        direction = -1 if targeted else 1
+        return direction * epsilon * gradient.sign()
+        # ---------------------------
 
     def perturb_img(
         self, x: torch.Tensor, labels: torch.Tensor, epsilon: float,
         *, targeted: bool = False,
     ) -> torch.Tensor:
         """Return a detached adversarial batch in [0, 1]."""
-        # TODO
-        raise NotImplementedError
+        # ---------------------------
+        perturbation = self._get_perturbations(
+            x, labels, epsilon, targeted=targeted
+        )
+        return (x + perturbation).clamp(0, 1).detach()
+        # ---------------------------

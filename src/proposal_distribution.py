@@ -26,5 +26,38 @@ class ProposalDistributionAttack:
         require_improvement: bool = True,
     ) -> AttackResult:
         """Use callback eta, count queries and return the final valid candidate."""
-        # TODO
-        raise NotImplementedError
+        # ---------------------------
+        source = source.detach()
+        current = initial.detach().clone()
+        if max_queries < 2:
+            raise ValueError("At least two initial queries needed")
+        labels = predict_labels(self.predictor, torch.stack((source, current)))
+        original_label, label = (int(value.item()) for value in labels)
+        check_initial(source, current, original_label, label, target)
+        queries = 2
+        iterations = 0
+        current_dist = distance(source, current)
+        generator = torch.Generator(device=source.device).manual_seed(seed)
+
+        while (
+            iterations < max_iterations and queries < max_queries
+            and current_dist > tolerance
+        ):
+            iterations += 1
+            eta = self.proposal(current, generator)
+            candidate = current + eta
+            if not in_bounds(candidate):
+                continue
+            prediction = int(predict_labels(self.predictor, candidate[None])[0].item())
+            queries += 1
+            if not is_adversarial(prediction, original_label, target):
+                continue
+            candidate_dist = distance(source, candidate)
+            if require_improvement and candidate_dist >= current_dist:
+                continue
+            current = candidate
+            label = prediction
+            current_dist = candidate_dist
+
+        return AttackResult(current, original_label, label, queries, iterations, current_dist)
+        # ---------------------------
